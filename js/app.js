@@ -192,7 +192,14 @@
   }
 
   /* ---------- Online: anfitrión ---------- */
+  /* Invitación desde el Planificador (Thiago & Valentina): código de sala pedido desde afuera */
+  var codigoForzado = null;
+  function avisarPlanificador(tipo, codigo) {
+    try { if (window.parent !== window) window.parent.postMessage({ planner: true, juego: 'carrera', tipo: tipo, codigo: codigo }, '*'); } catch (e) { /* nada */ }
+  }
   function crearSalaOnline(restaurar) {
+    var codElegido = restaurar ? restaurar.codigo : codigoForzado;
+    codigoForzado = null;
     var nombre = restaurar ? null : miNombre();
     if (!restaurar && !nombre) return;
     estadoOnline('Creando la sala…');
@@ -211,6 +218,7 @@
         }
         pintarSala();
         ir('sala');
+        avisarPlanificador('esperando', codigo);
       },
       mensaje: mensajeAnfitrion,
       desconexion: function (cid) {
@@ -223,7 +231,7 @@
         if (sala && sala.empezada) CV.UI.aviso('📡 ' + msg, 'mal');
         else { estadoOnline(msg, true); var se = $('#sala-estado'); se.textContent = msg; se.classList.add('error'); }
       }
-    }, restaurar ? restaurar.codigo : null);
+    }, codElegido);
     if (restaurar) arrancarHost(restaurar.estado, restaurar.vel);
   }
   function buscarAsiento(cid) {
@@ -485,7 +493,18 @@
     actualizarContinuar();
     // Invitación por enlace: ?sala=CODIGO
     var m = location.search.match(/[?&]sala=([A-Za-z0-9]{5})/);
-    if (m) { abrirOnline(); $('#online-codigo').value = m[1].toUpperCase(); estadoOnline('Te invitaron a la sala ' + m[1].toUpperCase() + '. Poné tu nombre y tocá "Unirme".'); }
+    var q = new URLSearchParams(location.search);
+    var auto = q.get('auto'), nom = (q.get('nombre') || '').slice(0, 14);
+    if (m && auto === 'host') {
+      // Anfitrión invitado desde el Planificador: crea la sala con el código indicado
+      abrirOnline(); if (nom) $('#online-nombre').value = nom;
+      codigoForzado = m[1].toUpperCase();
+      crearSalaOnline(null);
+    } else if (m) {
+      abrirOnline(); $('#online-codigo').value = m[1].toUpperCase();
+      if (auto === 'join') { if (nom) $('#online-nombre').value = nom; unirseOnline(); }
+      else estadoOnline('Te invitaron a la sala ' + m[1].toUpperCase() + '. Poné tu nombre y tocá "Unirme".');
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(window);
